@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>手机扫码打开 · 极光圣诞</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(1200px 700px at 50% -10%, #12343c 0%, #081821 45%, #050d14 100%);
+        color: #e8f3ef; font: 15px/1.7 system-ui, -apple-system, "Microsoft YaHei", sans-serif; padding: 32px 18px;
+      }
+      .card {
+        width: min(560px, 100%); text-align: center; padding: 34px 28px 28px; border-radius: 22px;
+        background: rgba(10, 24, 32, .75); border: 1px solid rgba(158, 226, 205, .18);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .05);
+        backdrop-filter: blur(8px);
+      }
+      h1 { margin: 0 0 6px; font: 400 26px/1.3 "Cormorant", Georgia, serif; letter-spacing: .04em; color: #f6e3b8; }
+      .sub { margin: 0 0 22px; color: #93b3ad; font-size: 13px; }
+      .qr {
+        display: inline-block; padding: 14px; border-radius: 16px; background: #fff;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      }
+      .qr svg { display: block; width: 232px; height: 232px; }
+      .url {
+        margin: 20px auto 6px; display: inline-flex; align-items: center; gap: 10px;
+        max-width: 100%;
+        padding: 10px 16px; border-radius: 999px; background: rgba(255, 255, 255, .06);
+        border: 1px solid rgba(255, 255, 255, .1); font: 13px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+        color: #d7f3e8;
+      }
+      .url b { font-weight: 400; word-break: break-all; overflow-wrap: anywhere; text-align: left; }
+      .url button { flex: none; }
+      button {
+        cursor: pointer; border: 0; border-radius: 10px; padding: 9px 16px; font-size: 13px;
+        background: #1d4d47; color: #d9f5ea;
+      }
+      button:hover { background: #266157; }
+      .alt { margin: 18px 0 0; font-size: 13px; color: #86a6a0; }
+      .alt a { color: #a9e3cf; }
+      .warn {
+        margin: 18px 0 0; padding: 12px 14px; border-radius: 12px; text-align: left; font-size: 13px;
+        background: rgba(168, 84, 38, .16); border: 1px solid rgba(228, 150, 92, .35); color: #f0c9a6;
+      }
+      .tips { margin: 18px 0 0; padding: 0; list-style: none; text-align: left; font-size: 13px; color: #8fb0aa; }
+      .tips li { margin: 6px 0; padding-left: 18px; position: relative; }
+      .tips li::before { content: "·"; position: absolute; left: 6px; color: #7fd6b8; }
+      kbd { font: 12px/1 ui-monospace, Consolas, monospace; background: rgba(255,255,255,.08); padding: 2px 5px; border-radius: 5px; }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>用手机扫这个码</h1>
+      <p class="sub">手机和这台电脑要连同一个 WiFi</p>
+
+      <div class="qr" id="qrBox"></div>
+      <div class="url"><b id="urlText">读取中…</b><button id="copyBtn">复制</button></div>
+
+      <div class="warn hidden" id="modeWarn">
+        当前服务是「本机模式」，手机连不上。请回到电脑，双击 <b>christmas-tree</b> 文件夹里的
+        <b>手机访问.bat</b>（或「手机访问」快捷方式），再把这里显示的地址发到手机。
+      </div>
+
+      <ul class="tips">
+        <li>手机上拖拽旋转、双指缩放；配置一般可加 <kbd>?lite</kbd> 用轻量模式</li>
+        <li>摄像头手势需要 <b>https</b> 或 localhost：用这个 http 地址打开时，手机浏览器会禁用摄像头，其余功能正常</li>
+        <li id="lanOnly">这个地址只在你家 WiFi 内有效，离开 WiFi 就打不开（发到 4G/外网需要公网链接）</li>
+      </ul>
+
+      <p class="alt"><a href="./index.html">在电脑上打开圣诞树 →</a></p>
+    </main>
+
+    <script src="./vendor/qrcode.min.js"></script>
+    <script>
+      (function () {
+        var urlText = document.getElementById('urlText');
+        var qrBox = document.getElementById('qrBox');
+        var copyBtn = document.getElementById('copyBtn');
+        var modeWarn = document.getElementById('modeWarn');
+
+        function renderQr(url) {
+          try {
+            var qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            qrBox.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+            return true;
+          } catch (e) {
+            qrBox.innerHTML = '<div style="color:#333;font-size:12px;width:232px">二维码生成失败<br>请手动输入下面地址</div>';
+            return false;
+          }
+        }
+
+        function apply(info) {
+          var url = (info.urls && info.urls[0]) || info.localUrl;
+          urlText.textContent = url;
+          if (info.public) {
+            document.querySelector('.sub').textContent = '公网 HTTPS 链接 · 手机在任何网络都能打开（电脑要保持开机）';
+            var lanOnly = document.getElementById('lanOnly');
+            if (lanOnly) lanOnly.classList.add('hidden');
+            var camTip = document.querySelectorAll('.tips li')[1];
+            if (camTip) camTip.innerHTML = 'https 下摄像头可用，点右下角「手势控制」并允许摄像头即可';
+            renderQr(url);
+            return;
+          }
+          if (!info.lan) {
+            modeWarn.classList.remove('hidden');
+            qrBox.classList.add('hidden');
+          } else {
+            renderQr(url);
+          }
+        }
+
+        fetch('./__info', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(apply)
+          .catch(function () {
+            // 静态托管（GitHub Pages 等）没有 /__info：直接用当前页面所在目录当分享地址
+            var base = new URL('./', location.href).href;
+            urlText.textContent = base;
+            modeWarn.classList.add('hidden');
+            var sub = document.querySelector('.sub');
+            if (sub) sub.textContent = '永久链接 · 手机在任何网络都能打开';
+            var lanOnly = document.getElementById('lanOnly');
+            if (lanOnly) lanOnly.classList.add('hidden');
+            var camTip = document.querySelectorAll('.tips li')[1];
+            if (camTip) camTip.innerHTML = 'https 下摄像头可用，点右下角「手势控制」并允许摄像头即可';
+            renderQr(base);
+          });
+
+        copyBtn.addEventListener('click', function () {
+          var text = urlText.textContent || '';
+          var done = function () { copyBtn.textContent = '已复制'; setTimeout(function () { copyBtn.textContent = '复制'; }, 1500); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {});
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
